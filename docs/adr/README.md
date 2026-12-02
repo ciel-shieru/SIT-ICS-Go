@@ -30,6 +30,7 @@ This directory contains Architecture Decision Records (ADRs) for the SIT ICS Go 
 | [0024](0024-append-sit-campus-address-to-in-campus-event-locations.md) | Append SIT Campus Address to In-Campus Event Locations | Accepted | 2026-11-27 |
 | [0025](0025-exam-event-summary-course-code-and-exam-type.md) | Exam Event Summary: Course Code and Exam Type | Accepted | 2026-11-27 |
 | [0026](0026-exclude-sit-campus-address-from-wakey-sitizen-json-location.md) | Exclude SIT Campus Address from Wakey-SITizen JSON Location | Accepted | 2026-11-27 |
+| [0027](0027-opt-in-tailcat-companion-access.md) | Opt-in Tailcat Access for the Companion API | Accepted | 2026-12-02 |
 
 ## Superseded ADRs
 

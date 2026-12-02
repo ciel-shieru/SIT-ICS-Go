@@ -10,19 +10,19 @@ import (
 )
 
 type Server struct {
-	port            int
-	serverAddr      string
-	cache           *calendar.ICSCache
-	tz              string
-	refreshInterval time.Duration
-	mainAlerts      []calendar.Alert
-	onlineAlerts    []calendar.Alert
-	campusAlerts    []calendar.Alert
-	examsAlerts     []calendar.Alert
-	bsEventsAlerts  []calendar.Alert
-	bsDropboxAlerts []calendar.Alert
-	bsQuizzesAlerts []calendar.Alert
-	trustedProxies  string
+	port             int
+	serverAddr       string
+	cache            *calendar.ICSCache
+	tz               string
+	refreshInterval  time.Duration
+	mainAlerts       []calendar.Alert
+	onlineAlerts     []calendar.Alert
+	campusAlerts     []calendar.Alert
+	examsAlerts      []calendar.Alert
+	bsEventsAlerts   []calendar.Alert
+	bsDropboxAlerts  []calendar.Alert
+	bsQuizzesAlerts  []calendar.Alert
+	trustedProxies   string
 	disableCaching   bool
 	lastFetchJobTime func() time.Time
 	fetchStatuses    func() (jobStatus, lastStatusIN4SIT, lastStatusExams, lastStatusXsite string)
@@ -31,27 +31,27 @@ type Server struct {
 
 func NewServer(port int, serverAddr string, cache *calendar.ICSCache, tz string, refreshInterval time.Duration, mainAlerts, onlineAlerts, campusAlerts, examsAlerts, bsEventsAlerts, bsDropboxAlerts, bsQuizzesAlerts []calendar.Alert, trustedProxies string, disableCaching bool, lastFetchJobTime func() time.Time, fetchStatuses func() (jobStatus, lastStatusIN4SIT, lastStatusExams, lastStatusXsite string), requestRefresh func()) *Server {
 	return &Server{
-		port:            port,
-		serverAddr:      serverAddr,
-		cache:           cache,
-		tz:              tz,
-		refreshInterval: refreshInterval,
-		mainAlerts:      mainAlerts,
-		onlineAlerts:    onlineAlerts,
-		campusAlerts:    campusAlerts,
-		examsAlerts:     examsAlerts,
-		bsEventsAlerts:  bsEventsAlerts,
-		bsDropboxAlerts: bsDropboxAlerts,
-		bsQuizzesAlerts: bsQuizzesAlerts,
-		trustedProxies:  trustedProxies,
-		disableCaching:  disableCaching,
+		port:             port,
+		serverAddr:       serverAddr,
+		cache:            cache,
+		tz:               tz,
+		refreshInterval:  refreshInterval,
+		mainAlerts:       mainAlerts,
+		onlineAlerts:     onlineAlerts,
+		campusAlerts:     campusAlerts,
+		examsAlerts:      examsAlerts,
+		bsEventsAlerts:   bsEventsAlerts,
+		bsDropboxAlerts:  bsDropboxAlerts,
+		bsQuizzesAlerts:  bsQuizzesAlerts,
+		trustedProxies:   trustedProxies,
+		disableCaching:   disableCaching,
 		lastFetchJobTime: lastFetchJobTime,
 		fetchStatuses:    fetchStatuses,
 		requestRefresh:   requestRefresh,
 	}
 }
 
-func (s *Server) Start() error {
+func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/timetable.ics", newTimetableHandler(s.cache, s.tz, s.refreshInterval, s.mainAlerts, s.disableCaching))
 	mux.HandleFunc("/timetable-online.ics", newOnlineHandler(s.cache, s.tz, s.refreshInterval, s.onlineAlerts, s.disableCaching))
@@ -65,7 +65,11 @@ func (s *Server) Start() error {
 	mux.HandleFunc("/status", newStatusHandler(s.cache, s.tz, s.refreshInterval, s.mainAlerts, s.onlineAlerts, s.campusAlerts, s.bsEventsAlerts, s.bsDropboxAlerts, s.bsQuizzesAlerts, s.lastFetchJobTime, s.fetchStatuses))
 	mux.HandleFunc("/refresh", newRefreshHandler(s.requestRefresh))
 
-	handler, err := NewLoggingMiddleware(mux, s.trustedProxies)
+	return mux
+}
+
+func (s *Server) Start() error {
+	handler, err := NewLoggingMiddleware(s.Handler(), s.trustedProxies)
 	if err != nil {
 		return fmt.Errorf("create logging middleware: %w", err)
 	}

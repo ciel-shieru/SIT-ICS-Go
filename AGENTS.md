@@ -143,7 +143,7 @@ All via env vars with CLI flag override (flags take priority):
 `START_DATE` and `END_DATE` are parsed by config but no longer drive the fetch loop.
 
 ## Key constraints
-- **Go 1.26.5** — pinned in go.mod. Do not upgrade without verifying rod compatibility.
+- **Go 1.27.4** — pinned in go.mod for Tailcat v0.8.0. Do not upgrade without verifying Rod compatibility.
 - **No third-party ICS library** — custom writer in `internal/calendar/render.go` for full RFC 5545 control.
 - **Rod is the only browser dep** — rest of codebase never imports `github.com/go-rod/rod`.
 - **Credentials sourcing**: Desktop builds (`!container`) source credentials from OS keyring (`sit-ics-go` service) with env var fallback. Container builds (`-tags container`) source from env vars only. CLI flags `--username`, `--password`, `--totp-secret` are removed.

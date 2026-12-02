@@ -8,10 +8,10 @@ import (
 )
 
 var validBrowserModes = map[BrowserMode]bool{
-	BrowserAuto:   true,
-	BrowserSystem: true,
+	BrowserAuto:    true,
+	BrowserSystem:  true,
 	BrowserManaged: true,
-	BrowserRemote: true,
+	BrowserRemote:  true,
 }
 
 func Validate(cfg *Config) error {
@@ -55,7 +55,7 @@ func validateTimezone(tz string) error {
 }
 
 func validateServerAddr(addr string) error {
-	if addr == "" {
+	if addr == "" || addr == "tailcat" {
 		return nil // empty = use build-tagged default
 	}
 	host, _, err := net.SplitHostPort(addr)
