@@ -3,7 +3,7 @@
 ARG BASE=gcr.io/distroless/static-debian12:nonroot
 
 # ── Release build ──
-FROM golang:1.26-bookworm AS release-build
+FROM golang:1.27.4-bookworm AS release-build
 ARG TARGETARCH
 ENV CGO_ENABLED=0 GOOS=linux
 WORKDIR /src
@@ -24,7 +24,7 @@ EXPOSE 42748
 CMD ["/sit-ics"]
 
 # # ── Debug build ──
-# FROM golang:1.26-bookworm AS debug-build
+# FROM golang:1.27.4-bookworm AS debug-build
 # ARG TARGETARCH
 # ENV CGO_ENABLED=0 GOOS=linux
 # WORKDIR /src

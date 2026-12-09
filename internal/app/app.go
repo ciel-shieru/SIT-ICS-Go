@@ -15,6 +15,7 @@ import (
 	"github.com/ciel-shieru/sit-ics-go/internal/config"
 	"github.com/ciel-shieru/sit-ics-go/internal/scheduler"
 	"github.com/ciel-shieru/sit-ics-go/internal/server"
+	"github.com/ciel-shieru/sit-ics-go/internal/tailaccess"
 )
 
 const (
@@ -26,41 +27,42 @@ const (
 )
 
 type App struct {
-	cfg           *config.Config
-	cache         *calendar.ICSCache
-	provider      *auth.ADFSProvider
-	loc           *time.Location
-	sched         *scheduler.Scheduler
-	srv           *server.Server
-	remoteBrowser browser.AuthBrowser
-	mu            sync.Mutex
-	fetching      bool
-	refreshPending bool
+	cfg              *config.Config
+	cache            *calendar.ICSCache
+	provider         *auth.ADFSProvider
+	loc              *time.Location
+	sched            *scheduler.Scheduler
+	srv              *server.Server
+	tailAccess       *tailaccess.Access
+	remoteBrowser    browser.AuthBrowser
+	mu               sync.Mutex
+	fetching         bool
+	refreshPending   bool
 	refreshScheduled bool
-	shuttingDown bool
-	lastFetchJobTime   time.Time
-	lastStatusIN4SIT   string
-	lastStatusExams    string
-	lastStatusXsite    string
-	done               chan struct{}
-	ctx           context.Context
-	cancel        context.CancelFunc
+	shuttingDown     bool
+	lastFetchJobTime time.Time
+	lastStatusIN4SIT string
+	lastStatusExams  string
+	lastStatusXsite  string
+	done             chan struct{}
+	ctx              context.Context
+	cancel           context.CancelFunc
 }
 
 func New(cfg *config.Config, cache *calendar.ICSCache, provider *auth.ADFSProvider, remoteBrowser browser.AuthBrowser, loc *time.Location) *App {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &App{
-		cfg:           cfg,
-		cache:         cache,
-		provider:      provider,
-		loc:           loc,
-		remoteBrowser: remoteBrowser,
+		cfg:              cfg,
+		cache:            cache,
+		provider:         provider,
+		loc:              loc,
+		remoteBrowser:    remoteBrowser,
 		lastStatusIN4SIT: "unknown",
 		lastStatusExams:  "unknown",
 		lastStatusXsite:  "unknown",
 		done:             make(chan struct{}),
 		ctx:              ctx,
-		cancel:        cancel,
+		cancel:           cancel,
 	}
 }
 
@@ -78,17 +80,16 @@ func (a *App) Run() error {
 
 	go func() { a.Fetch() }()
 
-	mainAlerts, onlineAlerts, campusAlerts, examsAlerts, bsEventsAlerts, bsDropboxAlerts, bsQuizzesAlerts := calendar.AlertsFromConfig(
-		a.cfg.TimetableAlerts,
-		a.cfg.TimetableOnlineAlerts,
-		a.cfg.TimetableCampusAlerts,
-		a.cfg.IcsExamsAlerts,
-		a.cfg.XsiteEventsAlerts,
-		a.cfg.XsiteDropboxAlerts,
-		a.cfg.XsiteQuizzesAlerts,
-	)
-	a.srv = server.NewServer(a.cfg.ServerPort, a.cfg.ServerAddr, a.cache, a.cfg.TZ, a.cfg.ICSRefreshInterval, mainAlerts, onlineAlerts, campusAlerts, examsAlerts, bsEventsAlerts, bsDropboxAlerts, bsQuizzesAlerts, a.cfg.ServerTrustedProxies, a.cfg.ServerDisableCaching, a.LastFetchJobTime, a.FetchStatuses, a.RequestRefresh)
-	go func() { _ = a.srv.Start() }()
+	if a.srv == nil {
+		a.srv = a.newServer()
+	}
+	if a.cfg.ServerAddr != "tailcat" {
+		go func() {
+			if err := a.srv.Start(); err != nil {
+				log.Printf("server: %v", err)
+			}
+		}()
+	}
 
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
@@ -98,6 +99,34 @@ func (a *App) Run() error {
 	a.Shutdown()
 
 	return nil
+}
+
+// StartTailcat starts the companion listener after credential configuration and before the initial upstream fetch.
+func (a *App) StartTailcat() error {
+	if a.cfg.ServerAddr != "tailcat" {
+		return nil
+	}
+	a.srv = a.newServer()
+	dir, err := tailaccess.StateDir()
+	if err != nil {
+		return err
+	}
+	a.tailAccess, err = tailaccess.Start(dir, a.cfg.ServerPort, a.srv.Handler(), os.Stderr)
+	return err
+}
+
+func (a *App) CloseTailcat() {
+	if a.tailAccess != nil {
+		a.tailAccess.Close()
+	}
+}
+
+func (a *App) newServer() *server.Server {
+	mainAlerts, onlineAlerts, campusAlerts, examsAlerts, bsEventsAlerts, bsDropboxAlerts, bsQuizzesAlerts := calendar.AlertsFromConfig(
+		a.cfg.TimetableAlerts, a.cfg.TimetableOnlineAlerts, a.cfg.TimetableCampusAlerts, a.cfg.IcsExamsAlerts,
+		a.cfg.XsiteEventsAlerts, a.cfg.XsiteDropboxAlerts, a.cfg.XsiteQuizzesAlerts,
+	)
+	return server.NewServer(a.cfg.ServerPort, a.cfg.ServerAddr, a.cache, a.cfg.TZ, a.cfg.ICSRefreshInterval, mainAlerts, onlineAlerts, campusAlerts, examsAlerts, bsEventsAlerts, bsDropboxAlerts, bsQuizzesAlerts, a.cfg.ServerTrustedProxies, a.cfg.ServerDisableCaching, a.LastFetchJobTime, a.FetchStatuses, a.RequestRefresh)
 }
 
 func (a *App) Fetch() {
